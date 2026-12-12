@@ -1,0 +1,20 @@
+# Imagem base
+FROM node:26-alpine3.24
+
+# Define o diretório do app dentro do container
+WORKDIR /app
+
+# Passa as dependências e instala
+COPY package*.json ./
+RUN npm ci && npm cache clean --force
+
+# Copia o resto do código
+COPY . .
+
+RUN npx prisma generate
+
+EXPOSE 3333
+CMD ["node", "src/server.js"]
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD wget -qO- http://127.0.0.1:3333/health || exit 1

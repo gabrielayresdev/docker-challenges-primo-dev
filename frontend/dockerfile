@@ -1,0 +1,27 @@
+# Imagem base
+FROM node:26-alpine3.24 AS build
+
+# Define o diretório do app dentro do container
+WORKDIR /app
+
+# Passa as dependências e instala
+COPY package*.json ./
+RUN npm ci
+
+# Copia o resto do código
+COPY . .
+
+EXPOSE 5174
+
+ARG VITE_API_URL=""
+RUN npm run build
+
+FROM nginx:1.31.11-alpine
+
+# --from=build(imagem) copia do container ao invés do host
+COPY --from=build /app/dist/ /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD wget -qO- http://127.0.0.1/ || exit 1
+
