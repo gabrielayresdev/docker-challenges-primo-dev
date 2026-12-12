@@ -147,50 +147,29 @@ npm run preview                                    # serve o dist/ em http://loc
 
 ---
 
-## Seu desafio: dockerizar 🐳
+## Desafio 1: dockerizar a aplicação 🐳
 
-O objetivo é você mesmo escrever os arquivos. Uma sugestão de ordem:
+### Requisitos mínimos
 
-1. **`backend/Dockerfile`**
-2. **`frontend/Dockerfile`**
-3. **`docker-compose.yml`** na raiz, com os serviços `db`, `backend` e `frontend`
-4. **`.dockerignore`** em cada pasta
+- Dockerfile **multi-stage** quando aplicável (build separado do runtime).
+- `.dockerignore` presente e razoável (sem `node_modules`, `.git`, `.env`, etc.).
+- Imagem final **< 200 MB** (use `docker images` para confirmar).
+- **Tag fixa** (não use `latest` em produção).
+- **Variáveis de ambiente** para tudo que muda entre dev/prod (porta, URL de banco, etc.).
+- **`HEALTHCHECK`** no Dockerfile: instrução que diz ao Docker "esse container está saudável". Exemplo:
 
-### Dicas (sem entregar a resposta)
+  ```dockerfile
+  HEALTHCHECK --interval=30s --timeout=3s \
+    CMD curl -f http://localhost:3000/ || exit 1
+  ```
 
-**Backend**
-- O Prisma gera código no `npm install` / `prisma generate`. Pense em *quando*
-  isso precisa rodar dentro do build e se a pasta `prisma/` já foi copiada nesse momento.
-- Imagens `alpine` usam musl em vez de glibc. Se aparecer erro de "query engine",
-  confira se o `prisma generate` rodou **dentro** do container (e não veio
-  um `node_modules` da sua máquina).
-- As migrations precisam rodar antes da API subir: `npx prisma migrate deploy`.
-  Onde colocar isso: no `CMD`, num script de entrypoint ou num serviço separado do compose?
-- A API já escuta em `0.0.0.0` (necessário dentro de container).
-- Copie `package*.json` e rode `npm ci` **antes** de copiar o resto do código,
-  para aproveitar o cache de camadas.
+- **README** com: o que é, como buildar, como rodar, decisões de arquitetura
+  (por que escolheu essa base, esse usuário, etc.).
 
-**Frontend**
-- Em produção, o `npm run build` gera arquivos estáticos em `dist/`.
-  Um **multi-stage build** (Node para buildar, `nginx` para servir) deixa a imagem bem menor.
-- `VITE_API_URL` é lido em **tempo de build**, não em runtime. Pesquise sobre `ARG` no Dockerfile.
-- Lembre: quem chama a API é o **navegador**, não o container do frontend.
-  Então a URL precisa ser acessível da sua máquina (ex.: `http://localhost:3333`).
+### Critério de "pronto"
 
-**Compose**
-- Dentro da rede do compose, o host do banco é o **nome do serviço**
-  (`db`), não `localhost`: `postgresql://postgres:postgres@db:5432/app`.
-- Use um **volume** para o Postgres não perder os dados.
-- `depends_on` com `condition: service_healthy` + um `healthcheck` com
-  `pg_isready` evita a API subir antes do banco estar pronto.
-- O endpoint `/health` da API serve para o `HEALTHCHECK` do backend.
-
-**`.dockerignore`**
-- No mínimo: `node_modules`, `dist`, `.env`.
-
-### Checklist de "pronto"
-
-- [ ] `docker compose up --build` sobe tudo com um comando
-- [ ] http://localhost:5173 (ou a porta que você escolher) mostra a aplicação
-- [ ] As tarefas continuam lá depois de `docker compose down` + `up`
-- [ ] `docker images` mostra imagens pequenas (compare alpine vs. slim, single vs. multi-stage)
+- [ ] `docker build` roda sem warnings absurdos.
+- [ ] `docker run` sobe e responde na porta configurada.
+- [ ] A imagem passa de `docker run` (sem flags esquisitas) a "rodando em outro host": é portável.
+- [ ] O `docker history <imagem>` mostra layers coerentes (sem 200 MB jogados numa layer única).
+- [ ] O `HEALTHCHECK` reporta `healthy` depois de uns 10 segundos (`docker ps` mostra a coluna STATUS).
